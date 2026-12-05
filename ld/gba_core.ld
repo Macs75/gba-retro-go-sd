@@ -180,7 +180,18 @@ SECTIONS
      * them there they moved cpu.o's tables. In .data, which is otherwise
      * empty: the SDK packs only .core_entry and .data (sdk/Makefile). */
     build/video.o (.text._Z22render_scanline_affineItL8rendtype0E*)
-    build/video.o (.text._Z24render_affine_backgroundItL8rendtype0E*Lb0EEv*)
+    /* each where v0.1.0 measured it (.data starts at 0x240675a0); the two
+     * unrotated wrapping ones grew with affine_unscaled_run's dispatch and
+     * go to the end (their lines' pixels are drawn there now) */
+    build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb1ELb1ELb1ELb0E*)
+    build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb0ELb1ELb1ELb0E*)
+    build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb1ELb0ELb1ELb0E*)
+    build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb0ELb0ELb1ELb0E*)
+    ASSERT(ABSOLUTE(.) <= 0x24067b04, "Error: the rotated plain-colour renderers outgrew their slot");
+    . = 0x564;
+    build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb0ELb0ELb0ELb0E*)
+    build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb1ELb0ELb0ELb0E*)
+    ASSERT(ABSOLUTE(.) == 0x24067cb4, "Error: the plain-colour rotate/scale renderers moved");
     build/video.o (.text._Z24render_affine_backgroundItL8rendtype1ELb?ELb1ELb1ELb0EEv*)
     build/video.o (.text._Z24render_affine_backgroundIjL8rendtype2ELb?ELb1ELb1ELb0EEv*)
     /* their rotated walks (video.cc affine_rot_run, one per instance above)
@@ -213,6 +224,13 @@ SECTIONS
      * nothing moves. */
     build/video.o (.text._Z22render_scanline_affineIjL8rendtype1E*)
     build/video.o (.text._Z24render_affine_backgroundIjL8rendtype1ELb?ELb1ELb0ELb0EEv*)
+    /* The unrotated wrapping layers at 1:1, a tile row at a time, for the
+     * plain-colour and the blended 32-bit indexed renderers above (Tony
+     * Hawk's Pro Skater 2's two layers; Wing Commander: Prophecy's
+     * cockpit), 2026-12-05. Behind everything, so nothing moves. */
+    build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb?ELb1ELb0ELb0E*)
+    build/video.o (.text._Z19affine_unscaled_runItL8rendtype0E*)
+    build/video.o (.text._Z19affine_unscaled_runIjL8rendtype1E*)
     . = ALIGN(8);
   } >RAM_EMU
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Unrotated, wrapping rotate/scale layers: at 1:1 the map is read once per
+  8 pixels and a tile's row copied (affine_unscaled_run), scaled ones walk a
+  cell at a time (affine_rot_run). Tony Hawk's Pro Skater 2's two layers:
+  device, drawing per shown frame 1.4M -> 0.78M cycles in play (with its
+  native routines). The plain-colour renderers keep their v0.1.0 addresses;
+  the new walks and the two changed dispatchers sit at the RAM code's end.
+
 ## [v0.1.0] - 2026-11-22
 
 The first release since v0.0.1: mostly speed, measured on the device
