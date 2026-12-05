@@ -17,6 +17,7 @@ HLE_OVERLAY(spf2)
 HLE_OVERLAY(rzw)
 HLE_OVERLAY(mgolf)
 HLE_OVERLAY(wcp)
+HLE_OVERLAY(thps2)
 extern uint8_t __gba_hle_window[];
 /* the size is an absolute linker symbol: its "address" is the value */
 #define HLE_BYTES(n) __load_start_gba_hle_##n, (uint32_t)(uintptr_t)__gba_hle_size_##n
@@ -40,6 +41,9 @@ static const gba_hle_desc gba_hle_games[] = {
      * transform, the projection, the textured span drawer and the edge
      * walker's loop calling it) */
     { { 'A', 'W', '9', 'E' }, 0x03002230u, 0x8E8u, hle_wcp_run, HLE_BYTES(wcp) },
+    /* Tony Hawk's Pro Skater 2: its sound mixing loops and its 3D skater's
+     * hottest, 0x030018D8-0x03004300 */
+    { { 'A', 'T', 'H', 'E' }, 0x030018D8u, 0x2A28u, hle_thps2_run, HLE_BYTES(thps2) },
 };
 
 GBA_COLD void gba_hle_select(const char *game_code)

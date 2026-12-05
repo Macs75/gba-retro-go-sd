@@ -100,6 +100,9 @@ def ex_store(pc, rem):
 
 # STM into VRAM through write_memory32 (a routine's generator sets it)
 VRAM_STM = False
+# block loads: from any mapped page (the ROM too), as the interpreter's fast
+# path (cpu.cc blk_fast_ptr): BLK_LD_OK(a, bytes); else work RAM only
+BLK_LD_ANY = False
 
 # flags: what each instruction reads (its condition, RRX) and may write
 CREAD = ['z', 'z', 'c', 'c', 'n', 'n', 'v', 'v', 'cz', 'cz', 'nv', 'nv', 'nzv', 'nzv', '']
@@ -224,7 +227,7 @@ def decode(pc, op, in_range, label, dyn_branch=None, live='nzcv', rem=None, ret_
                 nops + 1, (' %s = %s + %du;' % (R[rn], R[rn], 4 * nops)) if w else '')
         # the loops' buffers are work RAM: a transfer elsewhere, or across a
         # page, stops before it (the interpreter does it)
-        body += 'if (!BLK_OK(_a, %d)) %s ' % (4 * nops, ex_store(pc, rem))
+        body += 'if (!%s(_a, %d)) %s ' % ('BLK_LD_OK' if l and BLK_LD_ANY else 'BLK_OK', 4 * nops, ex_store(pc, rem))
         body += 'cyc -= %d * ws_cyc_seq[_a >> 24][1]; ' % nops
         body += 'u8 *_p = memory_map_read[_a >> 15] + (_a & 0x7FFF); '
         if l:
@@ -258,6 +261,15 @@ def decode(pc, op, in_range, label, dyn_branch=None, live='nzcv', rem=None, ret_
             body = '{ u32 _a = %s; %s = %s %s %s; ' % (reg(rn), R[rn], R[rn], sgn, off)
         body += '%s = %s(_a); }' % (R[rd], {2: 'LDSB', 1: 'LDH', 3: 'LDSH'}[sh])
         return 'if (%s) %s' % (cnd, body)
+    if (op & 0x0FA000F0) == 0x00800090:          # UMULL/SMULL: no extra cycles (cpu.cc)
+        s, sg = (op >> 20) & 1, (op >> 22) & 1
+        assert not s
+        hi, lo, rs, rm = (op >> 16) & 0xF, (op >> 12) & 0xF, (op >> 8) & 0xF, op & 0xF
+        assert hi != lo
+        t = 's64' if sg else 'u64'
+        c32 = 's32' if sg else 'u32'
+        return ('if (%s) { %s _m = (%s)(%s)%s * (%s)(%s)%s; %s = (u32)_m; %s = (u32)((u64)_m >> 32); }'
+                % (cnd, t, t, c32, reg(rm), t, c32, reg(rs), R[lo], R[hi]))
     if (op & 0x0FC000F0) == 0x00000090:          # MUL/MLA
         a, s = (op >> 21) & 1, (op >> 20) & 1
         assert not s
@@ -266,6 +278,12 @@ def decode(pc, op, in_range, label, dyn_branch=None, live='nzcv', rem=None, ret_
         return 'if (%s) %s = %s;' % (cnd, R[rd], e)
     if top in (2, 3):                             # LDR/STR
         i, p, u, b, w, l = [(op >> k) & 1 for k in (25, 24, 23, 22, 21, 20)]
+        if not b and i:         # LDR word, a (shifted) register offset, pre-indexed
+            assert p and not w and l, 'LDR/STR form'
+            rn, rd = (op >> 16) & 0xF, (op >> 12) & 0xF
+            assert rd != 15
+            sv, _ = shifter(op & ~(1 << 25))
+            return 'if (%s) %s = LDW(%s %s %s);' % (cnd, R[rd], reg(rn), '+' if u else '-', sv)
         if not b:               # LDR / STR word, an immediate offset
             assert not i and not (p and w), 'LDR/STR form'
             rn, rd = (op >> 16) & 0xF, (op >> 12) & 0xF
@@ -289,8 +307,7 @@ def decode(pc, op, in_range, label, dyn_branch=None, live='nzcv', rem=None, ret_
                     % (cnd, reg(rd), reg(rn), ex_store(pc, rem), R[rn], R[rn], sgn, off))
         rn, rd = (op >> 16) & 0xF, (op >> 12) & 0xF
         if i:
-            assert not (op & 0xFF0), 'shifted register offset'
-            off = reg(op & 0xF)
+            off = shifter(op & ~(1 << 25))[0] if op & 0xFF0 else reg(op & 0xF)
         else:
             off = '%du' % (op & 0xFFF)
         sgn = '+' if u else '-'
