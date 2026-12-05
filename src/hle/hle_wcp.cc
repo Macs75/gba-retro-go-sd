@@ -93,18 +93,21 @@ static __attribute__((noinline)) void wc_vram_stm(u32 a, const u32 *v, u32 n)
   }
 }
 
-/* the frame + 1 the routine's words were last hashed in (0: never); at the
- * end of .bss: a .data word would move the RAM code after it */
+/* the frame + 1 the routine's words were last hashed in (0: never), and
+ * whether they matched; at the end of .bss: a .data word would move the RAM
+ * code after it */
 #ifndef HOST_BUILD
 static u32 wc_checked_frame __attribute__((section(".gba_tail_bss")));
+static u32 wc_words_match __attribute__((section(".gba_tail_bss")));
 #else
-static u32 wc_checked_frame;
+static u32 wc_checked_frame, wc_words_match;
 #endif
 
 #include "hle_wcp.inc"
 
-/* the words, once a frame (the caller tests the frame): in the flash with
- * the cold code, so the RAM code behind the late text keeps its place */
+/* the words, once a frame, a mismatch too (the caller tests the frame):
+ * in the flash with the cold code, so the RAM code behind the late text
+ * keeps its place */
 #ifndef HOST_BUILD
 __attribute__((noinline, section(".gba_cold_text")))
 #else
@@ -116,10 +119,9 @@ static bool wc_words_ok(const u8 *code)
   for (u32 r = 0; r < sizeof wc_ranges / sizeof wc_ranges[0]; r++)
     for (u32 a = wc_ranges[r][0]; a < wc_ranges[r][1]; a += 4)
       h = (h ^ readaddress32(code, a & 0x7FFF)) * 16777619u;
-  if (h != WC_FNV)
-    return false;
   wc_checked_frame = frame_counter + 1;
-  return true;
+  wc_words_match = h == WC_FNV;
+  return wc_words_match;
 }
 
 /* GCC: built -Os (Makefile): it runs from ITCM. */
@@ -127,7 +129,7 @@ extern "C" uint64_t hle_wcp_run(uint32_t pc, int32_t cycles, uint32_t nzcv)
 {
   s32 cyc = cycles;   /* gpSP's s32 (int; int32_t is long on the device) */
   const u8 *code = memory_map_read[WC_LO >> 15];
-  if (!code || (wc_checked_frame != frame_counter + 1 && !wc_words_ok(code)))
+  if (!code || (wc_checked_frame == frame_counter + 1 ? !wc_words_match : !wc_words_ok(code)))
     return (u32)cyc;
 
   u32 r0 = reg[0], r1 = reg[1], r2 = reg[2], r3 = reg[3], r4 = reg[4];

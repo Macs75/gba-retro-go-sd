@@ -29,6 +29,13 @@
   native routines). The plain-colour renderers keep their v0.1.0 addresses;
   the new walks and the two changed dispatchers sit at the RAM code's end.
 
+### Fixed
+
+- A game's native routine whose code check failed (other code at those
+  addresses) hashed the code again at every jump into its range for the
+  whole frame: the result is kept for the frame (Tony Hawk's Pro Skater 2's
+  menu, +13% game code; Wing Commander: Prophecy had the same flaw).
+
 ## [v0.1.0] - 2026-11-22
 
 The first release since v0.0.1: mostly speed, measured on the device
