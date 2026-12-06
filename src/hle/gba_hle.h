@@ -38,6 +38,10 @@ typedef struct {
      * [start, end)) leaves unpatched */
     const uint8_t *load_start;
     uint32_t       load_size;
+    /* a second part, for the RAM window (ld __gba_hle_ram_window): the loops
+     * that do not fit the ITCM one; 0 bytes: none */
+    const uint8_t *ram_start;
+    uint32_t       ram_size;
 } gba_hle_desc;
 
 /* Called by load_gamepak: arms the hook for this game, or disarms it. */
@@ -52,6 +56,10 @@ uint64_t hle_rzw_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
 uint64_t hle_mgolf_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
 uint64_t hle_wcp_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
 uint64_t hle_thps2_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
+uint64_t hle_thps3_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
+uint64_t hle_thps3_ram_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
+uint64_t hle_thps4_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
+uint64_t hle_thps4_ram_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
 
 #ifdef __cplusplus
 }

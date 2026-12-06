@@ -18,6 +18,27 @@ HLE_OVERLAY(rzw)
 HLE_OVERLAY(mgolf)
 HLE_OVERLAY(wcp)
 HLE_OVERLAY(thps2)
+HLE_OVERLAY(thps3)
+HLE_OVERLAY(thps3_ram)
+HLE_OVERLAY(thps4)
+HLE_OVERLAY(thps4_ram)
+extern uint8_t __gba_hle_ram_window[];
+
+/* Code copied into cached RAM: its lines out of the D-cache into memory
+ * (DCCMVAC) and the I-cache's old ones dropped (ICIMVAU), a 32-byte line at
+ * a time. Here, in the flash: a function in main_gba.o moved the RAM code
+ * behind it. */
+static GBA_COLD void hle_code_written(const uint8_t *start, uint32_t bytes)
+{
+    uint32_t a = (uint32_t)(uintptr_t)start & ~31u;
+    const uint32_t end = (uint32_t)(uintptr_t)start + bytes;
+    __asm volatile("dsb" ::: "memory");
+    for (; a < end; a += 32u) {
+        *(volatile uint32_t *)0xE000EF68u = a;   /* SCB->DCCMVAC */
+        *(volatile uint32_t *)0xE000EF58u = a;   /* SCB->ICIMVAU */
+    }
+    __asm volatile("dsb\n\tisb" ::: "memory");
+}
 extern uint8_t __gba_hle_window[];
 /* the size is an absolute linker symbol: its "address" is the value */
 #define HLE_BYTES(n) __load_start_gba_hle_##n, (uint32_t)(uintptr_t)__gba_hle_size_##n
@@ -44,6 +65,15 @@ static const gba_hle_desc gba_hle_games[] = {
     /* Tony Hawk's Pro Skater 2: its sound mixing loops and its 3D skater's
      * hottest, 0x030018D8-0x03004300 */
     { { 'A', 'T', 'H', 'E' }, 0x030018D8u, 0x2A28u, hle_thps2_run, HLE_BYTES(thps2) },
+    /* Tony Hawk's Pro Skater 3: its triangle drawer and sound mixing loops,
+     * 0x03002290-0x03003B08, in ITCM; in the RAM window its back-face test,
+     * vertex transform and the loop calling the triangle drawer, from
+     * 0x03001EC8, and another mixer loop */
+    { { 'A', 'T', '3', 'E' }, 0x03001EC8u, 0x1C40u, hle_thps3_run, HLE_BYTES(thps3), HLE_BYTES(thps3_ram) },
+    /* Tony Hawk's Pro Skater 4: its triangle drawer and sound mixing loops
+     * in ITCM; in the RAM window its back-face test, vertex transform and
+     * the loop calling the triangle drawer; 0x03001964-0x03002DBC */
+    { { 'A', 'T', '6', 'E' }, 0x03001964u, 0x1458u, hle_thps4_run, HLE_BYTES(thps4), HLE_BYTES(thps4_ram) },
 };
 
 GBA_COLD void gba_hle_select(const char *game_code)
@@ -63,6 +93,12 @@ GBA_COLD void gba_hle_select(const char *game_code)
          * the front of the flash data and moves everything behind it */
         static const char msg[] = "gba: native routine for %.4s, %u bytes in ITCM\n";
         printf(msg, game_code, (unsigned)d->load_size);
+        if (d->ram_size) {      /* its second part to the RAM window: cached memory */
+            memcpy(__gba_hle_ram_window, d->ram_start, d->ram_size);
+            hle_code_written(__gba_hle_ram_window, d->ram_size);
+            static const char msg2[] = "gba: native routine for %.4s, %u bytes in RAM\n";
+            printf(msg2, game_code, (unsigned)d->ram_size);
+        }
 #endif
         game_hle_fn = (unsigned long long (*)(u32, s32, u32))d->run;
         game_hle_pc = d->pc;

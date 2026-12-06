@@ -103,6 +103,13 @@ VRAM_STM = False
 # block loads: from any mapped page (the ROM too), as the interpreter's fast
 # path (cpu.cc blk_fast_ptr): BLK_LD_OK(a, bytes); else work RAM only
 BLK_LD_ANY = False
+# block transfers through helpers (BLK_LDM(a, n, w) / BLK_STM(a, n, w): the
+# check, the charge, the words, the side effects; 0 = not done), not inline:
+# ~30 bytes a site for ~86
+BLK_OOL = False
+# a BL to code outside the routine: done (r14 = LINK(return address)), then
+# the interpreter runs the target
+BL_OUT = False
 
 # flags: what each instruction reads (its condition, RRX) and may write
 CREAD = ['z', 'z', 'c', 'c', 'n', 'n', 'v', 'v', 'cz', 'cz', 'nv', 'nv', 'nzv', 'nzv', '']
@@ -169,6 +176,12 @@ def decode(pc, op, in_range, label, dyn_branch=None, live='nzcv', rem=None, ret_
     cnd = COND[cond]
     nxt = pc + 4
     top = (op >> 25) & 7
+    if top == 5 and (op & (1 << 24)) and BL_OUT and not in_range(b_target(pc, op)):
+        # BL out of the routine: the link and the branch here, its target the
+        # interpreter's (LINK(x): the return address where the code really is)
+        assert rem is not None
+        return ('if (%s) { r14 = LINK(0x%08Xu); cyc -= BT; cyc += %d * F; EXIT_DONE(0x%08Xu); }'
+                % (cnd, pc + 4, rem - 1, b_target(pc, op)))
     if top == 5 and (op & (1 << 24)):            # BL: in the routine only
         tgt = b_target(pc, op)
         assert in_range(tgt) and rem is not None, 'BL out of the routine'
@@ -204,11 +217,29 @@ def decode(pc, op, in_range, label, dyn_branch=None, live='nzcv', rem=None, ret_
     if top == 4:                                  # LDM/STM
         p, u, sbit, w, l = [(op >> k) & 1 for k in (24, 23, 22, 21, 20)]
         assert (p, u, sbit) in ((0, 1, 0), (1, 0, 0)), 'LDM/STM form'
-        assert (p, u) == (0, 1) or (w and not l), 'STMDB rn! only'
+        assert (p, u) == (0, 1) or (w and not l) or (BLK_OOL and not l), 'STMDB only'
         rn, lst = (op >> 16) & 0xF, op & 0xFFFF
-        assert not (lst & (1 << rn)) and not (lst & 0x8000)
+        if l and lst & 0x8000:  # a return (pop {..., pc}): the interpreter does it
+            assert rem is not None
+            return 'if (%s) { cyc += %d * F; EXIT(0x%08Xu); }' % (cnd, rem, pc)
+        # (a load without writeback may hold its base: the loaded value stays)
+        assert (not (lst & (1 << rn)) or (BLK_OOL and l and not w)) and not (lst & 0x8000)
         regs = [R[i] for i in range(16) if lst >> i & 1]
         nops = len(regs)
+        if BLK_OOL:
+            assert not VRAM_STM
+            if p:               # STMDB rn[!]
+                return ('if (%s) { u32 _a = (%s - %du) & ~3u; const u32 _w[%d] = { %s }; '
+                        'if (!BLK_STM(_a, %d, _w)) %s%s }'
+                        % (cnd, R[rn], 4 * nops, nops, ', '.join(regs), nops, ex_store(pc, rem),
+                           ' %s = %s - %du;' % (R[rn], R[rn], 4 * nops) if w else ''))
+            wb = ' %s = %s + %du;' % (R[rn], R[rn], 4 * nops) if w else ''
+            if l:
+                return ('if (%s) { u32 _a = %s & ~3u; u32 _w[%d]; if (!BLK_LDM(_a, %d, _w)) %s %s%s }'
+                        % (cnd, R[rn], nops, nops, ex_store(pc, rem),
+                           ' '.join('%s = _w[%d];' % (r, k) for k, r in enumerate(regs)), wb))
+            return ('if (%s) { u32 _a = %s & ~3u; const u32 _w[%d] = { %s }; if (!BLK_STM(_a, %d, _w)) %s%s }'
+                    % (cnd, R[rn], nops, ', '.join(regs), nops, ex_store(pc, rem), wb))
         if p:                   # STMDB rn!: the words from rn - 4n up, rn = that
             body = '{ u32 _a = (%s - %du) & ~3u; ' % (R[rn], 4 * nops)
             body += 'if (!BLK_OK(_a, %d)) %s ' % (4 * nops, ex_store(pc, rem))
@@ -249,9 +280,13 @@ def decode(pc, op, in_range, label, dyn_branch=None, live='nzcv', rem=None, ret_
         off = '%du' % (((op >> 4) & 0xF0) | (op & 0xF)) if i else reg(op & 0xF)
         sgn = '+' if u else '-'
         if not l:               # STRH: work RAM, else stop before it
-            assert p and not w, 'STRH form'
-            body = ('{ u32 _v = %s; u32 _a = (%s %s %s) & ~1u; if (!ST_OK(_a)) %s STH(_a, _v); }'
-                    % (reg(rd), reg(rn), sgn, off, ex_store(pc, rem)))
+            assert not w, 'STRH form'
+            if p:
+                body = ('{ u32 _v = %s; u32 _a = (%s %s %s) & ~1u; if (!ST_OK(_a)) %s STH(_a, _v); }'
+                        % (reg(rd), reg(rn), sgn, off, ex_store(pc, rem)))
+            else:               # post-index: the store at rn, then rn += off
+                body = ('{ u32 _v = %s; u32 _a = %s & ~1u; if (!ST_OK(_a)) %s %s = %s %s %s; STH(_a, _v); }'
+                        % (reg(rd), reg(rn), ex_store(pc, rem), R[rn], R[rn], sgn, off))
             return 'if (%s) %s' % (cnd, body)
         if p:
             body = '{ u32 _a = %s %s %s; ' % (reg(rn), sgn, off)

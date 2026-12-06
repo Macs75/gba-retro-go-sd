@@ -115,6 +115,10 @@ SECTIONS
       build/hle_mgolf.o
       build/hle_wcp.o
       build/hle_thps2.o
+      build/hle_thps3.o
+      build/hle_thps3_ram.o
+      build/hle_thps4.o
+      build/hle_thps4_ram.o
       build/gba_backup_bank.o
     ) *(.text .text*)
 
@@ -252,10 +256,8 @@ SECTIONS
     *(.gba_tail_bss)         /* new variables, behind the GBA memories */
   } >RAM_EMU
 
-  __CORE_BSS_END__ = .;
-
-  ASSERT(__CORE_BSS_END__ <= __RAM_EMU_END__,
-         "Error: GBA core RAM_EMU segment (code+data+bss) overflows RAM_EMU")
+  /* (__CORE_BSS_END__ is behind the game HLE's RAM window, below) */
+  __gba_bss_end = .;
 
   /* ------------------------------------------------------------------ */
   /* Segment ITCM: hot CODE only. No .data / .bss / .rodata.            */
@@ -361,6 +363,9 @@ SECTIONS
     /* the game HLE units' data: in their overlays; the HLE table last, so
      * adding a game moves none of the renderer's tables above */
     build/gba_hle_table.o (.rodata .rodata*)
+    /* the game HLE units' tables read a few words an entry (their loops'
+     * places and rewritten words): the flash, not their overlays' ITCM */
+    *(.gba_hle_flash_rodata*)
     . = ALIGN(4);
     __rodata_gba_end__ = .;
     __xip_gba_end__ = .;
@@ -384,9 +389,11 @@ SECTIONS
     gba_hle_mgolf   { build/hle_mgolf.o (.text .text* .rodata .rodata*) }
     gba_hle_wcp     { build/hle_wcp.o (.text .text* .rodata .rodata*) }
     gba_hle_thps2   { build/hle_thps2.o (.text .text* .rodata .rodata*) }
+    gba_hle_thps3   { build/hle_thps3.o (.text .text* .rodata .rodata*) }
+    gba_hle_thps4   { build/hle_thps4.o (.text .text* .rodata .rodata*) }
   }
   /* the window holds the largest */
-  __gba_hle_window_end = __gba_hle_window + MAX(MAX(MAX(SIZEOF(gba_hle_vrally3), SIZEOF(gba_hle_spf2)), SIZEOF(gba_hle_rzw)), MAX(MAX(SIZEOF(gba_hle_mgolf), SIZEOF(gba_hle_wcp)), SIZEOF(gba_hle_thps2)));
+  __gba_hle_window_end = __gba_hle_window + MAX(MAX(MAX(SIZEOF(gba_hle_vrally3), SIZEOF(gba_hle_spf2)), SIZEOF(gba_hle_rzw)), MAX(MAX(SIZEOF(gba_hle_mgolf), SIZEOF(gba_hle_wcp)), MAX(MAX(SIZEOF(gba_hle_thps2), SIZEOF(gba_hle_thps3)), SIZEOF(gba_hle_thps4))));
   /* each overlay's size, for gba_hle_table.c (not its end address: see there) */
   __gba_hle_size_vrally3 = SIZEOF(gba_hle_vrally3);
   __gba_hle_size_spf2 = SIZEOF(gba_hle_spf2);
@@ -394,6 +401,8 @@ SECTIONS
   __gba_hle_size_mgolf = SIZEOF(gba_hle_mgolf);
   __gba_hle_size_wcp = SIZEOF(gba_hle_wcp);
   __gba_hle_size_thps2 = SIZEOF(gba_hle_thps2);
+  __gba_hle_size_thps3 = SIZEOF(gba_hle_thps3);
+  __gba_hle_size_thps4 = SIZEOF(gba_hle_thps4);
   /* The window is the ITCM segment's "BSS": the firmware loader reserves a
    * core's ITCM code + BSS (rg_emulators.c, itc_malloc) and hands out the
    * rest of ITCM later (rg_logos.c loads /bios/logo.bin there on first use,
@@ -402,7 +411,25 @@ SECTIONS
   __CORE_ITCM_BSS_END__ = __gba_hle_window_end;
   ASSERT(__CORE_ITCM_BSS_END__ <= __ITCM_CORE_START__ + __ITCM_CORE_LENGTH__ - 1024,
          "Error: the game HLE window leaves the firmware under 1 KB of ITCM (its logos)")
-  ASSERT(__load_stop_gba_hle_thps2 <= ORIGIN(GBA_CODE) + LENGTH(GBA_CODE),
+  /* A second window, in RAM behind .bss (nothing there moves), for the
+   * loops of a game that do not fit the ITCM one: slower to fetch (the
+   * I-cache, not a TCM), so the less hot ones. Stored in gba.xip behind the
+   * ITCM overlays and copied by gba_hle_select as they are. The firmware
+   * keeps (and zeroes, before any game loads) up to __CORE_BSS_END__. */
+  __gba_hle_ram_window = ALIGN(__gba_bss_end, 32);
+  OVERLAY __gba_hle_ram_window : NOCROSSREFS AT (ALIGN(__load_stop_gba_hle_thps4, 4))
+  {
+    gba_hle_thps3_ram { build/hle_thps3_ram.o (.text .text* .rodata .rodata*) }
+    gba_hle_thps4_ram { build/hle_thps4_ram.o (.text .text* .rodata .rodata*) }
+  }
+  __gba_hle_size_thps3_ram = SIZEOF(gba_hle_thps3_ram);
+  __gba_hle_size_thps4_ram = SIZEOF(gba_hle_thps4_ram);
+  /* the window holds the largest */
+  __gba_hle_ram_window_end = __gba_hle_ram_window + MAX(SIZEOF(gba_hle_thps3_ram), SIZEOF(gba_hle_thps4_ram));
+  __CORE_BSS_END__ = __gba_hle_ram_window_end;
+  ASSERT(__CORE_BSS_END__ <= __RAM_EMU_END__,
+         "Error: GBA core RAM_EMU segment (code+data+bss+HLE window) overflows RAM_EMU")
+  ASSERT(__load_stop_gba_hle_thps4_ram <= ORIGIN(GBA_CODE) + LENGTH(GBA_CODE),
          "Error: GBA XIP with the game HLE overlays overflows 512K GBA_CODE")
 
   __exidx_start = .;
