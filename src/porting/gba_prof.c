@@ -150,6 +150,12 @@ static void frame_end(int was_drawn, int was_fw_skip, int was_vskip, int waited)
            (unsigned long)n, (unsigned long)drawn, (unsigned long)fw_skip, (unsigned long)vskip,
            (unsigned long)wall, (unsigned long)(wall ? drawn * 1000u / wall : 0),
            (unsigned long)(wall ? drawn * 10000u / wall % 10u : 0));
+#ifdef GBA_PROF_LITE
+    /* PROFLITE=1: that line only (and no timing inside the emulation): the
+     * frame rate with next to none of the profiler's own cost */
+    (void)budget; (void)busy_sum; (void)heaviest; (void)mhz; (void)arm; (void)instr;
+    (void)d; (void)over; (void)ring_min; (void)sk0; (void)n0; (void)a0; (void)r0;
+#else
     printf("PROF/budget: budget=%lu busy=%lu (%lu%%) heaviest=%lu (cycles per frame, %lu MHz)\n",
            (unsigned long)budget, (unsigned long)busy_sum,
            (unsigned long)(budget ? (uint64_t)busy_sum * 100u / budget : 0),
@@ -179,6 +185,7 @@ static void frame_end(int was_drawn, int was_fw_skip, int was_vskip, int waited)
     printf("PROF/pace: wait=%lu per frame over=%lu (frames over budget) ring_min=%lu (samples, of %lu per frame)\n",
            (unsigned long)(ph[GBA_PH_WAIT] / n), (unsigned long)over, (unsigned long)ring_min,
            (unsigned long)804u);
+#endif
 
     window_reset();
 }

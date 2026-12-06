@@ -341,6 +341,11 @@ void gba_rec_frame_done(void)
     }
     if (rec_frame % every)
         return;
+#elif defined(GBA_PROF_LITE)
+    /* PROFLITE=1: no line every 120 frames (the hash of ~390 KB is a third
+     * of a frame, all in one: a skipped frame a window); the replay's last
+     * line, at its end, still checks the whole run */
+    return;
 #else
     if (rec_frame % 120u)
         return;

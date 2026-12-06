@@ -66,8 +66,13 @@ void gba_prof_window_restart(void);
 }
 #endif
 
+#ifdef GBA_PROF_LITE   /* PROFLITE=1: only the PROF/frame line, no timed parts */
+#define GBA_PROF_START(x)        ((void)0)
+#define GBA_PROF_STOP(x)         ((void)0)
+#else
 #define GBA_PROF_START(x)        (gba_prof_t0[(x)] = GBA_PROF_NOW())
 #define GBA_PROF_STOP(x)         (gba_prof_acc[(x)] += GBA_PROF_NOW() - gba_prof_t0[(x)])
+#endif
 #define GBA_PROF_INIT(n, r)      gba_prof_init((n), (r))
 #define GBA_PROF_MARK(p)         gba_prof_mark(p)
 #define GBA_PROF_FRAME_END(d, s, v, w) gba_prof_frame_end((d), (s), (v), (w))

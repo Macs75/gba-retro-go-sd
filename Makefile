@@ -135,8 +135,16 @@ CPI ?= 0
 # histogram per PROF window instead (frames per block).
 PCS ?= 0
 PCS_BLOCK ?= 1800
+# PROFLITE=1 (with PROF=1): only the PROF/frame line (frames drawn, fps), no
+# timing inside the emulation, and no REC/hash line every 120 frames of a
+# recording or replay (only the one at its end): the frame rate as close to
+# the release build's as a log allows.
+PROFLITE ?= 0
 ifeq ($(PROF),1)
 CORE_C_DEFS += -DGBA_PROF
+ifeq ($(PROFLITE),1)
+CORE_C_DEFS += -DGBA_PROF_LITE
+endif
 ifeq ($(CPI),1)
 CORE_C_DEFS += -DGBA_ICOUNT
 endif
@@ -148,11 +156,11 @@ GBA_PROF_STAMP := $(BUILD_DIR)/.gba_prof
 ifeq ($(filter clean host host_clean docker docker_pull docker_shell,$(MAKECMDGOALS)),)
 GBA_PROF_PREV := $(shell cat $(GBA_PROF_STAMP) 2>/dev/null)
 ifneq ($(GBA_PROF_PREV),)
-ifneq ($(GBA_PROF_PREV),$(PROF)$(CPI)$(PCS)$(PCS_BLOCK))
+ifneq ($(GBA_PROF_PREV),$(PROF)$(CPI)$(PCS)$(PCS_BLOCK)$(PROFLITE))
 $(error $(BUILD_DIR) was built with PROF/CPI=$(GBA_PROF_PREV): make clean first)
 endif
 endif
-$(shell mkdir -p $(BUILD_DIR) && echo $(PROF)$(CPI)$(PCS)$(PCS_BLOCK) > $(GBA_PROF_STAMP))
+$(shell mkdir -p $(BUILD_DIR) && echo $(PROF)$(CPI)$(PCS)$(PCS_BLOCK)$(PROFLITE) > $(GBA_PROF_STAMP))
 endif
 
 include $(GNW_CORE_SDK)/Makefile
@@ -287,7 +295,7 @@ DOCKER_RUN := docker run --rm $(DOCKER_TTY_FLAG) \
 
 docker:
 	$(V)$(ECHO) "[ DOCKER ]" $(DOCKER_IMAGE) "PROJECT_KIND=$(PROJECT_KIND)"
-	$(V)$(DOCKER_RUN) make --no-print-directory -j$$(nproc) PROJECT_KIND=$(PROJECT_KIND) PROF=$(PROF) CPI=$(CPI) PCS=$(PCS) PCS_BLOCK=$(PCS_BLOCK) AUTOREPLAY=$(AUTOREPLAY)
+	$(V)$(DOCKER_RUN) make --no-print-directory -j$$(nproc) PROJECT_KIND=$(PROJECT_KIND) PROF=$(PROF) PROFLITE=$(PROFLITE) CPI=$(CPI) PCS=$(PCS) PCS_BLOCK=$(PCS_BLOCK) AUTOREPLAY=$(AUTOREPLAY)
 
 docker_pull:
 	$(V)$(ECHO) "[ PULL ]" $(DOCKER_IMAGE)
