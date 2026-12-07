@@ -22,6 +22,8 @@ HLE_OVERLAY(thps3)
 HLE_OVERLAY(thps3_ram)
 HLE_OVERLAY(thps4)
 HLE_OVERLAY(thps4_ram)
+HLE_OVERLAY(asteborg)
+HLE_OVERLAY(asteborg_ram)
 extern uint8_t __gba_hle_ram_window[];
 
 /* Code copied into cached RAM: its lines out of the D-cache into memory
@@ -74,6 +76,10 @@ static const gba_hle_desc gba_hle_games[] = {
      * in ITCM; in the RAM window its back-face test, vertex transform and
      * the loop calling the triangle drawer; 0x03001964-0x03002DBC */
     { { 'A', 'T', '6', 'E' }, 0x03001964u, 0x1458u, hle_thps4_run, HLE_BYTES(thps4), HLE_BYTES(thps4_ram) },
+    /* Demons of Asteborg DX (Butano + Maxmod): its line interrupt's
+     * dispatcher, from 0x03001614, its division and 64-bit multiply, and
+     * the Maxmod mixer's loops, to 0x03002A18 */
+    { { 'S', 'B', 'T', 'P' }, 0x03001614u, 0x1404u, hle_asteborg_run, HLE_BYTES(asteborg), HLE_BYTES(asteborg_ram) },
 };
 
 GBA_COLD void gba_hle_select(const char *game_code)

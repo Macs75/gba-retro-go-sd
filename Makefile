@@ -56,7 +56,9 @@ src/hle/hle_thps2.cc \
 src/hle/hle_thps3.cc \
 src/hle/hle_thps3_ram.cc \
 src/hle/hle_thps4.cc \
-src/hle/hle_thps4_ram.cc
+src/hle/hle_thps4_ram.cc \
+src/hle/hle_asteborg.cc \
+src/hle/hle_asteborg_ram.cc
 
 CORE_ASM_SOURCES := \
 src/porting/gba_bios.S
@@ -100,7 +102,7 @@ PACKED_BIN  := $(CORE_NAME).bin
 XIP_BIN     := $(CORE_NAME).xip
 # The game HLE overlays (ld/gba_core.ld OVERLAY), stored in gba.xip after the
 # flash data: one per src/hle/hle_<game>.cc.
-GBA_HLE_OVERLAYS := gba_hle_vrally3 gba_hle_spf2 gba_hle_rzw gba_hle_mgolf gba_hle_wcp gba_hle_thps2 gba_hle_thps3 gba_hle_thps4 gba_hle_thps3_ram gba_hle_thps4_ram
+GBA_HLE_OVERLAYS := gba_hle_vrally3 gba_hle_spf2 gba_hle_rzw gba_hle_mgolf gba_hle_wcp gba_hle_thps2 gba_hle_thps3 gba_hle_thps4 gba_hle_asteborg gba_hle_thps3_ram gba_hle_thps4_ram gba_hle_asteborg_ram
 PAD_LOGO    := src/assets/pad.bmp
 HEADER_LOGO := src/assets/header.bmp
 
@@ -226,6 +228,8 @@ $(BUILD_DIR)/hle_thps3.o:        OPT := -Os
 $(BUILD_DIR)/hle_thps3_ram.o:    OPT := -Os
 $(BUILD_DIR)/hle_thps4.o:        OPT := -Os
 $(BUILD_DIR)/hle_thps4_ram.o:    OPT := -Os
+$(BUILD_DIR)/hle_asteborg.o:     OPT := -Os
+$(BUILD_DIR)/hle_asteborg_ram.o: OPT := -Os
 $(BUILD_DIR)/sound.o:            OPT := -O2
 $(BUILD_DIR)/gba_bios_hle.o:     OPT := -O2
 # the bundled BIOS is .incbin'd (src/porting/gba_bios.S): a change to the

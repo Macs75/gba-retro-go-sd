@@ -159,6 +159,22 @@ GAMES = {
         patched=(0x030019B4, 0xCA, 0xBA),
         vram_stm=False,
     ),
+    # Demons of Asteborg DX (SBTP; Butano + Maxmod): the Maxmod mixer's loops
+    # in IWRAM, one layout (the code does not change): three that mix a
+    # channel in (8, 6 or 10 samples a pass, two per multiply) and the copy
+    # of the mix to the output. ~30% of its instructions in play
+    # (2026-12-07).
+    'asteborg': dict(
+        layouts=('play',),
+        loops=[
+            (0x03002890, 0x03002908, [(0, 0x10CBB34)]),    # mixer: 6 samples a pass
+            (0x030026E4, 0x03002770, [(0, 0x10CB988)]),    # the mix to the output
+            (0x03002924, 0x03002A14, [(0, 0x10CBBC8)]),    # mixer: 10 samples a pass
+            (0x030027E0, 0x0300287C, [(0, 0x10CBA84)]),    # mixer: 8 samples a pass
+        ],
+        patched=None,
+        vram_stm=False,
+    ),
 }
 
 game = GAMES[sys.argv[1]]

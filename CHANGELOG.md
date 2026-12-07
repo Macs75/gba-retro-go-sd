@@ -4,6 +4,20 @@
 
 ### Added
 
+- Demons of Asteborg DX (Butano + Maxmod) runs its heaviest code natively
+  (src/hle/hle_asteborg.cc, hle_asteborg_ram.cc): the Maxmod mixer's loops
+  (tools/gba_hle_loops_gen.py asteborg; ~30% of play's instructions), its
+  unsigned division and 64-bit multiply (hand-written, whole from their
+  entries), and its line interrupt -- 226 HBlank interrupts a frame, each
+  through the game's ARM dispatcher and a handler copying per-line values to
+  video registers: the whole chain at once from the RAM window when it is
+  HBlank's, the handler and its tables are the expected ones, every
+  destination is a video register and the slice outlasts it (the game keeps
+  IME 0 across it: no interrupt can be raised inside). Exact (the device
+  recording's 81 checkpoints match). Device: the stretch whose per-line
+  wave effect divides 158 times a frame 21-48 -> 59.2-59.7 fps, calm play
+  95-97% -> 71-72% of the budget, the perspective world map 13 -> 36-39
+  fps; frames not drawn 1,415 -> 107 of 9,720.
 - Tony Hawk's Pro Skater 3 and 4 run their 3D skater and sound mixer
   natively (src/hle/hle_thps3*.cc, hle_thps4*.cc): the triangle drawer and
   the mixer's loops in ITCM; the back-face test, the vertex transform and

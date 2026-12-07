@@ -60,6 +60,8 @@ uint64_t hle_thps3_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
 uint64_t hle_thps3_ram_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
 uint64_t hle_thps4_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
 uint64_t hle_thps4_ram_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
+uint64_t hle_asteborg_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
+uint64_t hle_asteborg_ram_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
 
 #ifdef __cplusplus
 }
