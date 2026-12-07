@@ -172,6 +172,7 @@ SECTIONS
 
   .data :
   {
+    __gba_data_start = .;
     *(.data*)
     . = ALIGN(4);
     /* The rotated/scaled background renderers (modes 1 and 2), out of the
@@ -187,18 +188,20 @@ SECTIONS
      * them there they moved cpu.o's tables. In .data, which is otherwise
      * empty: the SDK packs only .core_entry and .data (sdk/Makefile). */
     build/video.o (.text._Z22render_scanline_affineItL8rendtype0E*)
-    /* each where v0.1.0 measured it (.data starts at 0x240675a0); the two
+    /* each at its v0.1.0 offset from .data's start (0x240675a0 in the
+     * profiling build; the release build's is lower: offsets, not
+     * addresses); the two
      * unrotated wrapping ones grew with affine_unscaled_run's dispatch and
      * go to the end (their lines' pixels are drawn there now) */
     build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb1ELb1ELb1ELb0E*)
     build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb0ELb1ELb1ELb0E*)
     build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb1ELb0ELb1ELb0E*)
     build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb0ELb0ELb1ELb0E*)
-    ASSERT(ABSOLUTE(.) <= 0x24067b04, "Error: the rotated plain-colour renderers outgrew their slot");
+    ASSERT(. - __gba_data_start <= 0x564, "Error: the rotated plain-colour renderers outgrew their slot");
     . = 0x564;
     build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb0ELb0ELb0ELb0E*)
     build/video.o (.text._Z24render_affine_backgroundItL8rendtype0ELb1ELb0ELb0ELb0E*)
-    ASSERT(ABSOLUTE(.) == 0x24067cb4, "Error: the plain-colour rotate/scale renderers moved");
+    ASSERT(. - __gba_data_start == 0x714, "Error: the plain-colour rotate/scale renderers moved");
     build/video.o (.text._Z24render_affine_backgroundItL8rendtype1ELb?ELb1ELb1ELb0EEv*)
     build/video.o (.text._Z24render_affine_backgroundIjL8rendtype2ELb?ELb1ELb1ELb0EEv*)
     /* their rotated walks (video.cc affine_rot_run, one per instance above)
