@@ -47,6 +47,12 @@ typedef struct {
 /* Called by load_gamepak: arms the hook for this game, or disarms it. */
 void gba_hle_select(const char *game_code);
 
+/* Once in a while in a game's first seconds (m4a_gpsp.c, while it looks for
+ * the M4A mixer): a routine found by its code, not the cart's -- the Maxmod
+ * mixer (hle_maxmod.cc). 1: found, nothing more to look for. */
+int gba_hle_scan(const uint8_t *iwram);
+uint32_t hle_maxmod_find(const uint8_t *iwram, uint32_t *size);
+
 /* The interpreter's own word store (cpu.cc), for the routines. */
 uint32_t cpu_hle_store32(uint32_t address, uint32_t value);
 
@@ -62,6 +68,7 @@ uint64_t hle_thps4_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
 uint64_t hle_thps4_ram_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
 uint64_t hle_asteborg_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
 uint64_t hle_asteborg_ram_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
+uint64_t hle_maxmod_run(uint32_t pc, int32_t cycles, uint32_t nzcv);
 
 #ifdef __cplusplus
 }

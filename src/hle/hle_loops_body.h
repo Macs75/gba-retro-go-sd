@@ -14,7 +14,8 @@
  * loop's words are (a hash per place, the words the game rewrites left out;
  * a failure too is kept for the frame); at each entry those few words pick
  * the layout. The code runs in the first layout's addresses, an offset from
- * them to the loop's real ones.
+ * them to the loop's real ones. HLE_LOOPS_BASE (hle_maxmod.cc): a variable
+ * added to every place, for code found by a scan, wherever a game has it.
  *
  * A checkpoint at each entry and every 16th instruction runs what follows
  * only when the cycles left exceed the most it can cost (the fetches, taken
@@ -31,6 +32,11 @@ extern "C" {
 #include "gba_hle.h"
 
 extern "C" unsigned int gba_idle_sidefx;
+
+/* the unit's variables: at the end of .bss, or where the unit says */
+#ifndef HLE_LOOPS_BSS
+#define HLE_LOOPS_BSS ".gba_tail_bss"
+#endif
 
 /* The loads (fast_read_memory of cpu.cc: BIOS, unaligned, unmapped through
  * read_memory8/16/32) with their charge, out of line, one call each: the
@@ -64,9 +70,9 @@ TH_LOAD(th_ldw, 1, 3, readaddress32(map, a & 0x7FFF), read_memory32(a))
  * and a word's slower of both kinds; [16] the slowest region's. At the end
  * of .bss: a .data word would move the RAM code after it. */
 #ifndef HOST_BUILD
-static u32 th_wkey __attribute__((section(".gba_tail_bss")));
-static u8 th_t8[17] __attribute__((section(".gba_tail_bss")));
-static u8 th_t32[17] __attribute__((section(".gba_tail_bss")));
+static u32 th_wkey __attribute__((section(HLE_LOOPS_BSS)));
+static u8 th_t8[17] __attribute__((section(HLE_LOOPS_BSS)));
+static u8 th_t32[17] __attribute__((section(HLE_LOOPS_BSS)));
 #else
 static u32 th_wkey;
 static u8 th_t8[17], th_t32[17];
@@ -155,8 +161,8 @@ static __attribute__((noinline)) u64 th_stm(u32 a, u32 n, const u32 *w, s32 cyc)
  * th_frame - 1;
  * at the end of .bss: a .data word would move the RAM code after it */
 #ifndef HOST_BUILD
-static u32 th_frame __attribute__((section(".gba_tail_bss")));
-static s8 th_lay[8] __attribute__((section(".gba_tail_bss")));
+static u32 th_frame __attribute__((section(HLE_LOOPS_BSS)));
+static s8 th_lay[8] __attribute__((section(HLE_LOOPS_BSS)));
 #else
 static u32 th_frame;
 static s8 th_lay[8];
@@ -171,6 +177,11 @@ static s8 th_lay[8];
 #endif
 #include HLE_LOOPS_INC
 static_assert(TH_LOOPS <= sizeof th_lay, "th_lay holds a place per loop");
+#ifdef HLE_LOOPS_BASE
+#define TH_BASE ((s32)(HLE_LOOPS_BASE))
+#else
+#define TH_BASE 0
+#endif
 
 /* once a frame (the caller tests the frame), failures too: which place
  * (address offset) each loop's words are at, the words the game rewrites
@@ -186,7 +197,7 @@ static void th_find_layouts(const u8 *code)
   for (u32 r = 0; r < TH_LOOPS; r++) {
     th_lay[r] = -1;
     for (u32 k = 0; k < th_noffs[r]; k++) {
-      const s32 o = th_offs[r][k];
+      const s32 o = th_offs[r][k] + TH_BASE;
       u32 h = 2166136261u;
       for (u32 a = th_lo[r]; a <= th_hi[r]; a += 4) {
         u32 x = readaddress32(code, (a + o) & 0x7FFF);
@@ -212,7 +223,7 @@ static void th_find_layouts(const u8 *code)
 extern "C" uint64_t HLE_LOOPS_RUN(uint32_t pc, int32_t cycles, uint32_t nzcv)
 {
   s32 cyc = cycles;   /* gpSP's s32 (int; int32_t is long on the device) */
-  switch (pc) {       /* the range holds other code: declined at once */
+  switch (pc - (u32)TH_BASE) {   /* the range holds other code: declined at once */
   TH_ENTRIES
     break;
   default:
@@ -235,7 +246,7 @@ extern "C" uint64_t HLE_LOOPS_RUN(uint32_t pc, int32_t cycles, uint32_t nzcv)
     const s32 k = th_lay[th_r];
     if (k < 0)
       continue;
-    th_o = th_offs[th_r][k];
+    th_o = th_offs[th_r][k] + TH_BASE;
     cpc = pc - (u32)th_o;
     if (cpc - th_lo[th_r] <= th_hi[th_r] - th_lo[th_r])
       break;

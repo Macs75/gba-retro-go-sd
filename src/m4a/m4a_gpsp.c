@@ -335,8 +335,15 @@ M4A_COLD void m4a_hle_scan_frame(void)
         return;
 
     v = m4a_scan(iwram_page, 0x8000u, 0x3000000u, &pc);
-    if (!v)
+    if (!v) {
+        /* no M4A mixer yet: every 32nd frame, the other sound library known
+         * by its code (the Maxmod mixer, src/hle); found, nothing more to
+         * look for */
+        extern int gba_hle_scan(const uint8_t *iwram);
+        if (!(s_frames_scanned & 31) && gba_hle_scan(iwram_page))
+            s_scan_done = 1;
         return;
+    }
 
     s_variant        = v;
     s_run            = v->run;

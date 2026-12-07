@@ -24,6 +24,7 @@ HLE_OVERLAY(thps4)
 HLE_OVERLAY(thps4_ram)
 HLE_OVERLAY(asteborg)
 HLE_OVERLAY(asteborg_ram)
+HLE_OVERLAY(maxmod)
 extern uint8_t __gba_hle_ram_window[];
 
 /* Code copied into cached RAM: its lines out of the D-cache into memory
@@ -81,6 +82,36 @@ static const gba_hle_desc gba_hle_games[] = {
      * the Maxmod mixer's loops, to 0x03002A18 */
     { { 'S', 'B', 'T', 'P' }, 0x03001614u, 0x1404u, hle_asteborg_run, HLE_BYTES(asteborg), HLE_BYTES(asteborg_ram) },
 };
+
+/* A routine found by its code: the Maxmod mixer's loops, wherever the game
+ * has them (hle_maxmod.cc). Not when a game's own routine holds the hook --
+ * but Demons of Asteborg DX's, which is also armed for the other games
+ * with Butano's default code (SBTP): those have the mixer elsewhere and
+ * get this one; where it is at that game's place its own stays. */
+GBA_COLD int gba_hle_scan(const uint8_t *iwram)
+{
+    typedef unsigned long long (*hook_fn)(u32, s32, u32);
+    uint32_t size = 0, pc;
+    if (game_hle_fn && game_hle_fn != (hook_fn)hle_asteborg_run)
+        return 0;
+    pc = hle_maxmod_find(iwram, &size);
+    if (!pc)
+        return 0;
+    if (game_hle_fn && pc == 0x030026E4u)
+        return 1;
+#ifndef HOST_BUILD
+    memcpy(__gba_hle_window, __load_start_gba_hle_maxmod, (uint32_t)(uintptr_t)__gba_hle_size_maxmod);
+    __asm volatile("dsb\n\tisb" ::: "memory");
+#endif
+    {
+        static const char msg[] = "gba: native Maxmod mixer, found at 0x%08x\n";
+        printf(msg, (unsigned)pc);
+    }
+    game_hle_fn = (hook_fn)hle_maxmod_run;
+    game_hle_pc = pc;
+    game_hle_size = size;
+    return 1;
+}
 
 GBA_COLD void gba_hle_select(const char *game_code)
 {

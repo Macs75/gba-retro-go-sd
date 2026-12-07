@@ -120,6 +120,7 @@ SECTIONS
       build/hle_thps4.o
       build/hle_thps4_ram.o
       build/hle_asteborg.o
+      build/hle_maxmod.o
       build/hle_asteborg_ram.o
       build/gba_backup_bank.o
     ) *(.text .text*)
@@ -396,10 +397,11 @@ SECTIONS
     gba_hle_thps2   { build/hle_thps2.o (.text .text* .rodata .rodata*) }
     gba_hle_thps3   { build/hle_thps3.o (.text .text* .rodata .rodata*) }
     gba_hle_thps4   { build/hle_thps4.o (.text .text* .rodata .rodata*) }
+    gba_hle_maxmod  { build/hle_maxmod.o (.text .text* .rodata .rodata*) }
     gba_hle_asteborg { build/hle_asteborg.o (.text .text* .rodata .rodata*) }
   }
   /* the window holds the largest */
-  __gba_hle_window_end = __gba_hle_window + MAX(MAX(MAX(SIZEOF(gba_hle_vrally3), SIZEOF(gba_hle_spf2)), SIZEOF(gba_hle_rzw)), MAX(MAX(SIZEOF(gba_hle_mgolf), SIZEOF(gba_hle_wcp)), MAX(MAX(SIZEOF(gba_hle_thps2), SIZEOF(gba_hle_thps3)), MAX(SIZEOF(gba_hle_thps4), SIZEOF(gba_hle_asteborg)))));
+  __gba_hle_window_end = __gba_hle_window + MAX(MAX(MAX(SIZEOF(gba_hle_vrally3), SIZEOF(gba_hle_spf2)), SIZEOF(gba_hle_rzw)), MAX(MAX(SIZEOF(gba_hle_mgolf), SIZEOF(gba_hle_wcp)), MAX(MAX(SIZEOF(gba_hle_thps2), SIZEOF(gba_hle_thps3)), MAX(SIZEOF(gba_hle_thps4), MAX(SIZEOF(gba_hle_maxmod), SIZEOF(gba_hle_asteborg))))));
   /* each overlay's size, for gba_hle_table.c (not its end address: see there) */
   __gba_hle_size_vrally3 = SIZEOF(gba_hle_vrally3);
   __gba_hle_size_spf2 = SIZEOF(gba_hle_spf2);
@@ -410,6 +412,7 @@ SECTIONS
   __gba_hle_size_thps3 = SIZEOF(gba_hle_thps3);
   __gba_hle_size_thps4 = SIZEOF(gba_hle_thps4);
   __gba_hle_size_asteborg = SIZEOF(gba_hle_asteborg);
+  __gba_hle_size_maxmod = SIZEOF(gba_hle_maxmod);
   /* The window is the ITCM segment's "BSS": the firmware loader reserves a
    * core's ITCM code + BSS (rg_emulators.c, itc_malloc) and hands out the
    * rest of ITCM later (rg_logos.c loads /bios/logo.bin there on first use,
@@ -435,7 +438,13 @@ SECTIONS
   __gba_hle_size_asteborg_ram = SIZEOF(gba_hle_asteborg_ram);
   /* the window holds the largest */
   __gba_hle_ram_window_end = __gba_hle_ram_window + MAX(MAX(SIZEOF(gba_hle_thps3_ram), SIZEOF(gba_hle_thps4_ram)), SIZEOF(gba_hle_asteborg_ram));
-  __CORE_BSS_END__ = __gba_hle_ram_window_end;
+  /* variables added behind the window, so that it keeps its place
+   * (hle_maxmod.cc's; not zeroed for a game: set by their owner) */
+  .gba_post_bss ALIGN(__gba_hle_ram_window_end, 8) (NOLOAD) :
+  {
+    *(.gba_post_bss)
+  } >RAM_EMU
+  __CORE_BSS_END__ = ALIGN(., 8);
   ASSERT(__CORE_BSS_END__ <= __RAM_EMU_END__,
          "Error: GBA core RAM_EMU segment (code+data+bss+HLE window) overflows RAM_EMU")
   ASSERT(__load_stop_gba_hle_asteborg_ram <= ORIGIN(GBA_CODE) + LENGTH(GBA_CODE),

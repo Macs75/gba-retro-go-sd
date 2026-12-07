@@ -5,6 +5,18 @@ behind it. The release notes are the short form in CHANGELOG.md.
 
 ### Added
 
+- The Maxmod sound mixer (Butano and other homebrew kits) runs natively in
+  any game that has it, found by its code: its four loops are the same,
+  word for word, in Demons of Asteborg DX, Butano Fighter and Banana Peel
+  Out, only at another place in IWRAM (src/hle/hle_maxmod.cc: Asteborg's
+  generated loops at an offset found at run time). The search rides the
+  M4A mixer's (m4a_gpsp.c): every 32nd frame of a game's first 600 while
+  no M4A mixer is found, never after; found, both stop. Host, idle at the
+  title: Butano Fighter 40.5K -> 25.5K interpreted instructions a frame,
+  Banana Peel Out 7.7K -> 3.3K, the same state as interpreted. Games are
+  not known by their code here: Banana Peel Out carries Asteborg's (SBTP,
+  Butano's default) and was armed with Asteborg's routines, which declined
+  everything; it gets the generic mixer now.
 - Demons of Asteborg DX (Butano + Maxmod) runs its heaviest code natively
   (src/hle/hle_asteborg.cc, hle_asteborg_ram.cc): the Maxmod mixer's loops
   (tools/gba_hle_loops_gen.py asteborg; ~30% of play's instructions), its
@@ -81,6 +93,11 @@ behind it. The release notes are the short form in CHANGELOG.md.
 
 ### Fixed
 
+- A ROM whose size is not a multiple of 32 KB (homebrew) had its save type
+  searched up to 32 KB behind its last byte: a crash at load on the host,
+  and on the device a search of whatever follows the file in the flash
+  (a signature there would have picked the wrong save type). The file's
+  own bytes only now (gba_memory.c).
 - The release build did not link: the placement checks added with the 1:1
   layer walk tested absolute addresses, right only in the profiling build
   (its RAM code in front is longer). They test offsets from .data's start

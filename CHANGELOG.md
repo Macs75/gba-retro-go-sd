@@ -2,7 +2,8 @@
 
 ## [v0.1.1] - 2026-12-07
 
-Five more games brought to full speed, measured on the device against
+Four more games brought to full speed and the Maxmod sound mixer made
+native for homebrew, measured on the device against
 recordings, every change exact (same game state, frame for frame). The full
 list, with mechanisms and numbers, is in
 [docs/changes-v0.1.1.md](docs/changes-v0.1.1.md).
@@ -17,6 +18,9 @@ list, with mechanisms and numbers, is in
   -> 59.7 fps; the world map 13 -> 36-39 fps.
 - Unrotated rotate/scale layers at 1:1 are drawn a tile row at a time
   (Tony Hawk's Pro Skater 2: drawing -45%).
+- The Maxmod sound mixer (Butano and other homebrew kits) runs natively in
+  any game that has it, found by its code in the game's first seconds
+  (Butano Fighter: 40.5K -> 25.5K interpreted instructions a frame).
 - Native game routines can also run from RAM, behind the 5.4 KB ITCM
   window that limited them.
 
@@ -24,6 +28,9 @@ list, with mechanisms and numbers, is in
 
 - A game's native routine whose code check failed re-checked the code at
   every jump for the whole frame (Wing Commander: Prophecy could pay it).
+
+- A ROM whose size is not a multiple of 32 KB (homebrew) had its save type
+  searched past its last byte: the file's own bytes only now.
 
 ### Development
 
